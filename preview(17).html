@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<title>CPCT Style Hindi Typing Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body {
+    font-family: 'Noto Sans Devanagari', 'Mangal', sans-serif;
+    background: #f0f0f0;
+    margin: 0;
+}
+.container {
+    max-width: 900px;
+    margin: 30px auto;
+    background: #fff;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+h1 { text-align:center; color:#2575fc; }
+#progressBarContainer { width:100%; background:#eee; height:20px; border-radius:10px; margin-bottom:15px; }
+#progressBar { height:100%; width:100%; background:linear-gradient(90deg, #6a11cb, #2575fc); transition:width 0.3s; }
+#textDisplay { background:#f9f9f9; padding:20px; font-size:20px; line-height:1.8; border-radius:10px; max-height:120px; overflow-y:auto; }
+.word { margin-right:5px; }
+.correct { color:green; }
+.wrong { color:red; text-decoration:underline; }
+.current { background:#fffa8b; border-radius:4px; transition:0.2s; }
+textarea { width:100%; height:150px; font-size:20px; padding:15px; border-radius:12px; border:2px solid #2575fc; margin-bottom:15px; resize:none; outline:none; }
+.info { display:flex; justify-content:space-around; margin-bottom:15px; font-size:18px; flex-wrap:wrap; }
+button { padding:12px 25px; font-size:16px; margin:5px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; transition:0.3s; }
+.start { background:#28a745; color:#fff; } .start:hover { background:#218838; }
+.submit { background:#dc3545; color:#fff; } .submit:hover { background:#c82333; }
+.reset { background:#ffc107; color:#333; } .reset:hover { background:#e0a800; }
+#resultPopup { display:none; position:fixed; top:10%; left:50%; transform:translate(-50%,0); background:#fff; border-radius:12px; border:3px solid #2575fc; padding:25px; z-index:1000; font-size:20px; box-shadow:0 10px 30px rgba(0,0,0,0.3); }
+#resultPopup button { margin:10px; padding:10px 20px; border-radius:8px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>CPCT Style Hindi Typing Test</h1>
+<div id="progressBarContainer"><div id="progressBar"></div></div>
+<div id="textDisplay"></div>
+<textarea id="inputText" placeholder="यहाँ टाइप करें..." disabled></textarea>
+<div class="info">
+⏱ Time: <span id="time">10:00</span> |
+⚡ Speed: <span id="speed">0</span> |
+🅱️ Backspace: <span id="backspaceCount">0</span> |
+✅ Correct Words: <span id="correctWords">0</span> |
+❌ Wrong Words: <span id="wrongWords">0</span> |
+🎯 Accuracy: <span id="accuracy">0</span>%
+</div>
+<div style="text-align:center;">
+<button class="start" onclick="startTest()">Start Test</button>
+<button class="submit" onclick="endTest()">Submit Test</button>
+<button class="reset" onclick="resetLeaderboard()">Reset Leaderboard</button>
+</div>
+<div id="leaderboard">
+<h3>Leaderboard (Top Scores)</h3>
+<ol id="topScores"></ol>
+</div>
+</div>
+
+<div id="resultPopup">
+<h2>Result / Certificate</h2>
+<p>Speed: <span id="resSpeed">0</span> WPM</p>
+<p>Accuracy: <span id="resAccuracy">0</span>%</p>
+<p>Backspace Pressed: <span id="resBackspace">0</span></p>
+<p>Correct Words: <span id="resCorrectWords">0</span></p>
+<p>Wrong Words: <span id="resWrongWords">0</span></p>
+<p>Status: <span id="resStatus"></span></p>
+<button onclick="closeResult()">Close</button>
+<button onclick="printResult()">Print Certificate</button>
+</div>
+
+<script>
+// Gail Unicode Mapping
+const gailMapping = {
+  '1':'1','2':'2','3':'3','4':'4','5':'5','6':'6','7':'7','8':'8','9':'9','0':'0','-':'.','=':'त्र',
+  '!':'!','@':'/','#':'रु','$':'+','%':'ः','^':"'",'&':'-','*':"'",'(':';',
+
+  ')':'द्घ','_':'ऋ','+':'़','Q':'फ','W':'ॅ','E':'म्','R':'त्','T':'ज्','Y':'ल्','U':'न्','I':'प्','O':'व्','P':'च्',
+  '{':'क्ष्','}':'द्व','|':'द्य','A':'।','S':'ै','D':'क्','F':'थ्','G':'ळ','H':'भ्','J':'श्र','K':'ज्ञ','L':'स्',
+  ':':'रू','"':'ष्','Z':'र्','X':'ग्','C':'ब्','V':'ट','B':'ठ','N':'छ','M':'ड','<':'ढ','>':'झ','?':'घ्',
+  'q':'ु','w':'ू','e':'म','r':'त','t':'ज','y':'ल','u':'न','i':'प','o':'व','p':'च','[':'ख्',']':',','/':'?',
+  'a':'ं','s':'े','d':'क','f':'ि','g':'ह','h':'ी','j':'र','k':'ा','l':'स',';':'य',"'":'श्','z':'्र','x':'ग','c':'ब','v':'अ','b':'इ','n':'द','m':'उ',',':'ए','.':'ण्' 
+};
+
+const paragraph = ["पिच बीज हूं बाल कोई शोर पति विमानन पत्‍थर खडा मंजिल उसे लाख करते महिला ठंड जोड लाल द्वीप नाम करो भाई प्राप्‍त उम्मीद पेय प्रदान तल जहां पहाडी अतीत दुकान ड्रॉप कल्पना पालन जैसा बीस बल्कि शायद कहा बिंदु उन्होंने सम्मान किताब मुलायम आकलन तत्व अंग पहले पल इतना प्रकट ऊपर मजबूत त्रिकोण स्टील कानून आवश्यकता रंग शहर राजधानी पेशकश बोलना मारना मील खाने खिताब करता चाहे मतलब फसल मछली प्यार सर्वश्रेष्ठ टुकडा परेशान हमारे जला सुबह लगा तुलना स्तंभ बिट त्वरित हुआ खतरे अधिनियम तेज बैठना माध्यम यकीन सलाह प्रसार टोपी कीट बादल चार्ज पुरुषों गति यार्ड बेचने जीना मूल मानसिक दोनों सफेद चिकित्सक संयंत्र पंक्ति आशा पाउंड बतख उधर विपरीत वृत्त देखना टीक्यू पहुँचने रस्सी बल वजन सुंदर हर के प्रेस साफ सेल का पर जवाब स्पर्श समस्या महान सच ईश्वर रेडियो खुश बुरा अजीब तालिका आकर्षित रेत नियंत्रण ब्याज थे आवश्यक बुनियादी ध्वनि कागज सूखा प्रवाह गलत बढी पता राष्ट्र तैरना कंधे जादू पद कार दांत राजा सका चुंबक अगले शुरू बनाना साइन वर्ग लग हत्या मन निकट क्या सबसे सीमा शिक्षक त्वचा सेवा यह नौ पानी जब बदलाव सुंदरता जारी तार रेखा आधुनिक इंतजार कहना पदार्थ पूंछ बेहतर असली मिलता यहां शनि इकाई शरीर उत्पाद कान मारे ओह डाल मैच खिडकी जोडी लोगों सामान्य कम बंदूक प्रिंट छोड पूरे प्रत्यय बेल वाक्यांश नोट नृत्य लडकी परिणाम हमेशा इंडिया शब्दांश पहाड साधन कांच आपको तरल रेगिस्तान मक्खी पहुंचना पोशाक गेंद पश्चिम आधार चौथाई खोया गणना जीत चला घटाना आंख भावना सा लॉग क्रिया संपूर्ण आदमी प्रत्यक्ष आठ योजना खत्म भव्य सौ होने आसमान हम कुत्ते पीले सवारी बर्फ समूह लिखना नक्शा चादर कॉलोनी संचालित परिवर्तन लोहा पेश नहीं सक्षम कोने नफरत देखभाल ट्रैक मिस गर्मियों ने इकट्ठा चांद विमान भुगतान होते खिलाफ अंधेरा नियम मेरे उचित जहाज मृत हुए फिर करूँगा मुझे नकल खेत रास्ते कूद निगम अनुभाग सात आत्म बोला प्रतिशत चलो इलाज उदार अंश करने पकडा रानी हर्ष चाहिए मुक्त प्रसन्न पक्षी उत्तर उसके मुसीबत ही मार्क गुलाब प्रसिद्ध दर्ज मुश्किल विशेष बाकी तय भूलना भाग बिजली सटीक खेल राज्य दृष्टि ट्यूब प्रणाली बिस्तर लिखित लाना उस कठिन शिविर वे माँ लकडी प्राकृतिक ।"];
+const textDisplay = document.getElementById("textDisplay");
+const inputText = document.getElementById("inputText");
+
+let timer=600, interval=null, backspaceCount=0;
+let words=[], currentWordIndex=0;
+let correctWords=0, wrongWords=0;
+
+// Leaderboard
+function loadLeaderboard(){
+  const topScores=JSON.parse(localStorage.getItem("cpctLeaderboard")||"[]");
+  const ol=document.getElementById("topScores"); ol.innerHTML="";
+  topScores.slice(0,5).forEach(score=>{
+    const li=document.createElement("li");
+    li.innerText=`${score.speed} WPM | ${score.accuracy}% | ${score.status}`;
+    ol.appendChild(li);
+  });
+}
+loadLeaderboard();
+function resetLeaderboard(){ localStorage.removeItem("cpctLeaderboard"); loadLeaderboard(); }
+
+// Load text
+function loadText(){
+    textDisplay.innerHTML=""; words=[];
+    paragraph.forEach(p=>{
+        const div=document.createElement("div");
+        p.split(" ").forEach(word=>{
+            const span=document.createElement("span");
+            span.classList.add("word");
+            word.split("").forEach(c=>{
+                const cSpan=document.createElement("span");
+                cSpan.innerText=c;
+                span.appendChild(cSpan);
+            });
+            div.appendChild(span);
+            words.push(span);
+            div.appendChild(document.createTextNode(" "));
+        });
+        textDisplay.appendChild(div);
+    });
+    if(words[0]) words[0].classList.add("current");
+}
+
+// Timer
+function startTest(){
+    inputText.disabled=false; inputText.value=""; inputText.focus();
+    timer=600; updateTimeDisplay();
+    backspaceCount=0; correctWords=0; wrongWords=0; currentWordIndex=0;
+    document.getElementById("backspaceCount").innerText=0;
+    document.getElementById("correctWords").innerText=0;
+    document.getElementById("wrongWords").innerText=0;
+    document.getElementById("speed").innerText=0;
+    document.getElementById("accuracy").innerText=0;
+    words.forEach(w=>w.classList.remove("current","correct","wrong"));
+    words[0].classList.add("current");
+    clearInterval(interval);
+    interval=setInterval(()=>{
+        timer--; updateTimeDisplay();
+        updateProgressBar();
+        if(timer<=0) endTest();
+    },1000);
+}
+
+function updateTimeDisplay(){
+    const m=Math.floor(timer/60); const s=timer%60;
+    document.getElementById("time").innerText=`${m}:${s<10?'0'+s:s}`;
+}
+function updateProgressBar(){
+    const percent=(timer/600)*100;
+    document.getElementById("progressBar").style.width=`${percent}%`;
+}
+
+// Typing
+inputText.addEventListener("keydown", e=>{
+    if(e.key==='Backspace'){ backspaceCount++; document.getElementById("backspaceCount").innerText=backspaceCount; return; }
+    if(e.key===' '){ inputText.value += ' '; return; }
+    e.preventDefault();
+    let char = gailMapping[e.key];
+    if(char) inputText.value += char;
+});
+
+inputText.addEventListener("input", ()=>{
+    const typed=inputText.value.split(/\s+/);
+    correctWords=0; wrongWords=0;
+    words.forEach((w,idx)=>{
+        w.classList.remove("current","correct","wrong");
+        const typedWord=typed[idx]||"";
+        let wordError=false;
+        w.querySelectorAll("span").forEach((cSpan,cIdx)=>{
+            cSpan.classList.remove("correct","wrong");
+            if(typedWord[cIdx]){
+                if(typedWord[cIdx]===cSpan.innerText) cSpan.classList.add("correct");
+                else { cSpan.classList.add("wrong"); wordError=true; }
+            }
+        });
+        if(typedWord.length>0){
+            if(wordError) wrongWords++; else correctWords++;
+        }
+        if(idx===typed.length-1) w.classList.add("current");
+    });
+    const currentWord=words[typed.length-1];
+    if(currentWord) currentWord.scrollIntoView({behavior:"smooth", block:"center"});
+    document.getElementById("correctWords").innerText=correctWords;
+    document.getElementById("wrongWords").innerText=wrongWords;
+    const total=correctWords+wrongWords;
+    document.getElementById("accuracy").innerText=total?((correctWords/total)*100).toFixed(2):0;
+    document.getElementById("speed").innerText=(correctWords*5/((600-timer)/60||1)).toFixed(2);
+});
+
+// End test
+function endTest(){
+    clearInterval(interval); inputText.disabled=true;
+    const totalTyped=inputText.value.replace(/\s/g,'').length;
+    const accuracy=totalTyped?((totalTyped-wrongWords)/totalTyped*100).toFixed(2):0;
+    const speed=(correctWords*5/((600-timer)/60||1)).toFixed(2);
+    const status=accuracy>=80?"Pass":"Fail";
+    document.getElementById("resSpeed").innerText=speed;
+    document.getElementById("resAccuracy").innerText=accuracy;
+    document.getElementById("resBackspace").innerText=backspaceCount;
+    document.getElementById("resCorrectWords").innerText=correctWords;
+    document.getElementById("resWrongWords").innerText=wrongWords;
+    document.getElementById("resStatus").innerText=status;
+    document.getElementById("resultPopup").style.display="block";
+    const topScores=JSON.parse(localStorage.getItem("cpctLeaderboard")||"[]");
+    topScores.push({speed,accuracy,status});
+    topScores.sort((a,b)=>b.speed-a.speed);
+    localStorage.setItem("cpctLeaderboard",JSON.stringify(topScores));
+    loadLeaderboard();
+}
+
+function closeResult(){ document.getElementById("resultPopup").style.display="none"; }
+function printResult(){ window.print(); }
+
+loadText();
+</script>
+</body>
+</html>
